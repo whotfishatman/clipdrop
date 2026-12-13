@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clipdrop · X video downloader</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101314;color:#f7f7f3;font:16px system-ui}
+header,main{width:min(92%,740px);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:28px 0;border-bottom:1px solid #33383a}
+strong{font-size:23px;letter-spacing:-1px}
+b,em{color:#cbfa77;font-style:normal}
+small,label{font:12px monospace;letter-spacing:1px;color:#bbc1ba}
+main{padding:10vh 0}
+h1{font-size:clamp(44px,8vw,78px);line-height:1;letter-spacing:-.065em;margin:0 0 20px}
+p{color:#bcc4c2;line-height:1.6}
+form,article{background:#1c2022;border:1px solid #393f42;border-radius:20px;padding:12px;display:flex;gap:12px;flex-wrap:wrap;margin:28px 0 14px}
+input,button,a,select{font:inherit;border:none;border-radius:12px;padding:16px}
+input{flex:1 1 270px;min-width:0;background:transparent;color:white}
+button,a{background:#cbfa77;color:#141811;font-weight:700;cursor:pointer;text-decoration:none;text-align:center;flex:auto}
+button:hover,a:hover{background:#e1ffaa}
+button:disabled{opacity:.5}
+video{width:100%;max-height:340px;background:black;border-radius:12px}
+select{background:#303637;color:white;flex:auto}
+:focus-visible{outline:2px solid #cbfa77}
+</style>
+<header><strong><b>↧</b> Clipdrop</strong><small>BY HATMAN</small></header>
+<main>
+<h1>Save videos<br>from <em>Twitter / X.</em></h1>
+<p>Paste a public post link, preview the video and choose your MP4 quality.</p>
+<form><input required aria-label="Post link" placeholder="https://x.com/…/status/…" autocomplete="off"><button>Find video →</button></form>
+<p role="status"></p>
+<section></section>
+<small>Only save videos you have permission to download.</small>
+</main>
+<script>
+const $ = selector => document.querySelector(selector);
+const message = $('[role=status]');
+function render(choices, index) {
+  const card = document.createElement('article');
+  const video = document.createElement('video');
+  video.controls = true;
+  video.playsInline = true;
+  video.preload = 'metadata';
+  const quality = document.createElement('select');
+  quality.setAttribute('aria-label', 'Quality for video ' + (index + 1));
+  choices.forEach((item,i) => quality.add(new Option(item.label + (i ? '' : ' · Best'), i)));
+  const save = document.createElement('a');
+  save.textContent = 'Download MP4 ↓';
+  save.download = '';
+  function update() {
+    const item = choices[quality.value];
+    video.src = item.preview;
+    save.href = item.href;
+  }
+  quality.onchange = update;
+  update();
+  card.append(video, quality, save);
+  $('section').append(card);
+}
+$('form').onsubmit = async event => {
+  event.preventDefault();
+  $('section').replaceChildren();
+  $('button').disabled = true;
+  $('input').readOnly = true;
+  message.textContent = 'Looking for videos…';
+  try {
+    const response = await fetch('/lookup?url=' + encodeURIComponent($('input').value.trim()));
+    const data = await response.json();
+    if (!response.ok) {
+      message.textContent = data.error;
+      return;
+    }
+    message.textContent = data.length === 1 ? 'Video ready' : data.length + ' videos found';
+    data.forEach(render);
+  } catch {
+    message.textContent = 'Could not load videos. Check the local server and try again.';
+  } finally {
+    $('button').disabled = false;
+    $('input').readOnly = false;
+  }
+};
+</script>
+</html>
