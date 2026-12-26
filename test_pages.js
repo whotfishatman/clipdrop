@@ -103,3 +103,12 @@ test('non-X links are never sent to FxTwitter', async t => {
   await assert.rejects(lookup(video, true), /No downloadable/);
   assert.equal(fetch.mock.calls[0].arguments[0], '/lookup?url=' + encodeURIComponent(video));
 });
+
+test('hosted requests use the same-origin handler for non-X links', async t => {
+  const clips = [[{label: '720p', href: '/api/video?clip=0&quality=720'}]];
+  const fetch = t.mock.method(global, 'fetch', async () => Response.json(clips));
+  for (const link of ['https://youtu.be/abcDefG1234', 'https://redd.it/123', 'https://threads.com/@a/post/b']) {
+    assert.deepEqual(await lookup(link, false, true), clips);
+    assert.equal(fetch.mock.calls.at(-1).arguments[0], '/api/video?url=' + encodeURIComponent(link));
+  }
+});

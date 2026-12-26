@@ -42,23 +42,24 @@ function platform(link) {
   }
 }
 
-async function lookup(link, local) {
-  const id = local ? null : postId(link);
-  const endpoint = local ? '/lookup?url=' + encodeURIComponent(link)
+async function lookup(link, local, hosted = false) {
+  const id = local || hosted ? null : postId(link);
+  const endpoint = hosted ? '/api/video?url=' + encodeURIComponent(link)
+                         : local ? '/lookup?url=' + encodeURIComponent(link)
                          : 'https://api.fxtwitter.com/i/status/' + id;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), local ? 70000 : 25000);
+  const timer = setTimeout(() => controller.abort(), (local || hosted) ? 70000 : 25000);
   let response, data;
   try {
     response = await fetch(endpoint, {signal: controller.signal, referrerPolicy: 'no-referrer'});
     if (response.status === 429) throw Error('Too many requests. Wait a minute and try again.');
-    if (!response.ok && !local) throw Error('Post unavailable. Check the link or try again later.');
+    if (!response.ok && !local && !hosted) throw Error('Post unavailable. Check the link or try again later.');
     data = await response.json();
   } finally {
     clearTimeout(timer);
   }
   if (!response.ok) throw Error(data?.error || 'Lookup failed. Try again later.');
-  const clips = local ? data : variants(data, id);
+  const clips = local || hosted ? data : variants(data, id);
   if (!clips?.length) throw Error('No downloadable MP4 found in this post.');
   return clips;
 }
@@ -195,6 +196,7 @@ if (typeof document !== 'undefined') {
   const button = form.querySelector('button');
   const message = document.querySelector('[role=status]');
   const local = document.documentElement.dataset.mode === 'local';
+  const pages = location.hostname.endsWith('.github.io');
   const handoff = document.querySelector('aside');
   function highlight() {
     const site = platform(input.value);
@@ -204,7 +206,7 @@ if (typeof document !== 'undefined') {
     message.textContent = '';
   }
   input.addEventListener('input', highlight);
-  if (local && location.hash) {
+  if (!pages && location.hash) {
     const link = new URLSearchParams(location.hash.slice(1)).get('url');
     if (platform(link)) input.value = link;
     history.replaceState(null, '', location.pathname);
@@ -222,21 +224,28 @@ if (typeof document !== 'undefined') {
       message.textContent = 'Enter a public link from one of the four supported platforms.';
       return;
     }
-    if (!local && site !== 'X') {
-      document.querySelector('#handoff').href = 'http://127.0.0.1:8765/#url=' + encodeURIComponent(input.value.trim());
+    if (pages && site !== 'X') {
+      document.querySelector('#handoff').href = 'https://github.com/whotfishatman/clipdrop#deploy-your-own';
       handoff.hidden = false;
-      message.textContent = site + ' downloads need the local app.';
+      message.textContent = site + ' requires a Vercel deployment.';
       return;
     }
     button.disabled = input.readOnly = true;
     message.textContent = 'Looking for videos…';
     try {
-      const clips = await lookup(input.value.trim(), local);
+      const link = input.value.trim();
+      let clips;
+      try {
+        clips = await lookup(link, local, !local && !pages && site !== 'X');
+      } catch (error) {
+        if (local || pages || site !== 'X') throw error;
+        clips = await lookup(link, false, true);
+      }
       clips.forEach(render);
       message.textContent = clips.length === 1 ? 'Video ready' : clips.length + ' videos found';
     } catch (error) {
       message.textContent = error.name === 'Error' ? error.message :
-        'Could not reach ' + (local ? 'the local server' : 'FxTwitter') + '. Please try again later.';
+        'Could not reach ' + (local ? 'the local server' : pages ? 'FxTwitter' : 'Clipport') + '. Please try again later.';
     } finally {
       button.disabled = input.readOnly = false;
     }

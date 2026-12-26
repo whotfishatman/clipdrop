@@ -1,0 +1,7 @@
+art/
+__pycache__/
+api/__pycache__/
+test_*.py
+test_pages.js
+README.md
+.venv/

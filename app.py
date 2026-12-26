@@ -83,7 +83,7 @@ def thread_clips(source):
     raise ValueError('Open Threads and copy the full public post link.')
 
 
-def lookup(link):
+def resolve(link):
     source = providers.identify(link)
     if source and source.site == 'RedditShare':
         try:
@@ -106,6 +106,11 @@ def lookup(link):
         prefix = source.site.lower() + '-' + source.key
     if not clips:
         raise ValueError('No public MP4 found. Private posts and login-only videos are unsupported.')
+    return prefix, clips
+
+
+def lookup(link):
+    prefix, clips = resolve(link)
     result = []
     for number, clip in enumerate(clips, 1):
         options = []
@@ -117,7 +122,7 @@ def lookup(link):
                 downloads[key] = (url, f'{prefix}-{number}-{rate}.mp4')
             option = dict(label=label, href='/save/' + key)
             if isinstance(url, providers.Job):
-                option.update(original=source.url, site=source.site)
+                option.update(original=url.source.url, site=url.source.site)
             else:
                 option.update(preview=url)
             options.append(option)
@@ -145,7 +150,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.path == '/':
             page = (assets / 'index.html').read_bytes()
             page = page.replace(b'data-mode="pages"', b'data-mode="local"')
-            page = page.replace(b'Post IDs are sent to FxTwitter. Videos load from X.', b'Public links are resolved through their respective platforms.')
+            page = page.replace(b'X previews use FxTwitter. Other links are processed by Clipport.', b'Public links are resolved through their respective platforms.')
             return self.reply(200, page, 'text/html; charset=utf-8')
         if path.path == '/clipport.svg':
             return self.reply(200, (assets / 'clipport.svg').read_bytes(), 'image/svg+xml')

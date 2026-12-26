@@ -122,18 +122,34 @@ slots = BoundedSemaphore(2)
 
 
 def run(source, args, timeout):
+    binaries = []
     if not shutil.which('ffmpeg'):
-        raise ValueError('Install FFmpeg and restart the local app.')
+        try:
+            from imageio_ffmpeg import get_ffmpeg_exe
+            binaries.extend(['--ffmpeg-location', get_ffmpeg_exe()])
+        except (ImportError, RuntimeError):
+            raise ValueError('FFmpeg is unavailable on the server.') from None
+    if source.site == 'YouTube':
+        from importlib.util import find_spec
+        package = find_spec('nodejs_wheel')
+        if package and package.submodule_search_locations:
+            root = Path(next(iter(package.submodule_search_locations)))
+            node = root / ('node.exe' if os.name == 'nt' else 'bin/node')
+            if node.is_file():
+                binaries.extend(['--js-runtimes', f'node:{node}'])
     if not slots.acquire(blocking=False):
         raise ValueError('Two transfers are active. Try again in a moment.')
     try:
         command = [sys.executable, '-m', 'yt_dlp', '--ignore-config', '--no-plugin-dirs',
                    '--use-extractors', source.site.lower() + '$', '--no-playlist',
                    '--match-filter', '!is_live', '--socket-timeout', '12', '--retries', '1',
-                   '--no-progress', *args, '--', source.url]
+                   '--no-progress', '--no-cache-dir', *binaries, *args, '--', source.url]
         if os.getenv('SSL_CERT_FILE'):
             command[3:3] = ['--compat-options', 'no-certifi']
-        result = subprocess.run(command, capture_output=True, timeout=timeout)
+        env = os.environ.copy()
+        if env.get('VERCEL'):
+            env['PYTHONPATH'] = os.pathsep.join(sys.path)
+        result = subprocess.run(command, capture_output=True, timeout=timeout, env=env)
         if result.returncode:
             if b'No module named yt_dlp' in result.stderr:
                 raise ValueError('Install the packages in requirements.txt and restart Clipport.')
@@ -176,10 +192,10 @@ def options(source):
     return [choices] if choices else []
 
 
-def prepare(job, directory):
+def prepare(job, directory, hosted=False):
     template = str(Path(directory) / 'clip.%(ext)s')
     run(job.source, ['-f', job.selector, '--merge-output-format', 'mp4',
-                     '--max-filesize', '2G', '-o', template], 900)
+                     '--max-filesize', '96M' if hosted else '2G', '-o', template], 165 if hosted else 900)
     path = Path(directory) / 'clip.mp4'
     if not path.is_file() or not path.stat().st_size:
         raise ValueError('Could not prepare the MP4. Try a lower resolution.')
