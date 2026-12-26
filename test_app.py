@@ -22,3 +22,55 @@ class ClipTests(unittest.TestCase):
         self.assertEqual(len(clips), 2)
         self.assertEqual([c[0] for c in clips[0]], [200, 100])
         self.assertEqual(variants({}), [])
+
+
+class RobustnessTests(unittest.TestCase):
+    def test_missing_fields(self):
+        for post in [None, [], {'mediaDetails': None},
+                     {'mediaDetails': [None, {'video_info': None},
+                                       {'video_info': {'variants': 5}}]}]:
+            self.assertEqual(variants(post), [])
+
+    def test_bad_entries_and_duplicate_rates(self):
+        url = 'https://video.twimg.com/640x360/clip.mp4'
+        good = dict(content_type='video/mp4', url=url)
+        items = [None, dict(good, url=None), dict(good, bitrate='unknown'),
+                 dict(good, bitrate=900), dict(good, bitrate=500)]
+        post = {'mediaDetails': [{'video_info': {'variants': items}}]}
+        self.assertEqual(variants(post), [[(900, '640 × 360', url)]])
+
+    def test_local_page_and_download(self):
+        import io
+        import json
+        import threading
+        from email.message import Message
+        from http.client import HTTPConnection
+        from unittest.mock import patch
+        from app import Handler, ThreadingHTTPServer, client, downloads
+
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        def request(path):
+            conn = HTTPConnection(*server.server_address, timeout=3)
+            try:
+                conn.request('GET', path, headers={'Host': 'localhost:8765'})
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                return response.read()
+            finally:
+                conn.close()
+
+        self.assertIn(b'data-mode="local"', request('/'))
+        self.assertIn(b'function lookup', request('/clipdrop.js'))
+        item = dict(content_type='video/mp4', url='https://video.twimg.com/a.mp4')
+        post = {'mediaDetails': [{'video_info': {'variants': [item]}}]}
+        media = io.BytesIO(b'test video bytes')
+        media.headers = Message()
+        media.headers['Content-Type'] = 'video/mp4'
+        with patch.dict(downloads), patch.object(client, 'open', side_effect=[
+                io.BytesIO(json.dumps(post).encode()), media]):
+            clips = json.loads(request('/lookup?url=https://x.com/test/status/123'))
+            self.assertEqual(request(clips[0][0]['href']), b'test video bytes')

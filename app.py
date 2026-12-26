@@ -2,6 +2,8 @@ import json
 import re
 import shutil
 import uuid
+from threading import Lock
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -15,6 +17,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 client = build_opener(NoRedirect)
 downloads = {}
+cache_lock = Lock()
+assets = Path(__file__).with_name('docs')
 
 
 def post_id(link):
@@ -27,19 +31,34 @@ def post_id(link):
     return match[1]
 
 
+def objects(value):
+    if isinstance(value, list):
+        yield from (item for item in value if isinstance(item, dict))
+
+
 def variants(post):
     clips = []
-    for media in post.get('mediaDetails', []):
-        choices = []
-        for item in media.get('video_info', {}).get('variants', []):
-            url = item.get('url', '')
-            if item.get('content_type') != 'video/mp4' or not url.startswith('https://video.twimg.com/'):
+    if not isinstance(post, dict):
+        return clips
+    for media in objects(post.get('mediaDetails')):
+        info = media.get('video_info')
+        if not isinstance(info, dict):
+            continue
+        choices = {}
+        for item in objects(info.get('variants')):
+            url = item.get('url')
+            if (item.get('content_type') != 'video/mp4' or not isinstance(url, str)
+                    or not url.startswith('https://video.twimg.com/')):
                 continue
             size = re.search(r'/(\d+x\d+)/', url)
             label = size[1].replace('x', ' × ') if size else 'MP4'
-            choices.append((item.get('bitrate', 0), label, url))
+            rate = item.get('bitrate')
+            if type(rate) is not int or not 0 <= rate <= 2**63 - 1:
+                rate = 0
+            if url not in choices or rate > choices[url][0]:
+                choices[url] = (rate, label, url)
         if choices:
-            clips.append(sorted(choices, reverse=True))
+            clips.append(sorted(choices.values(), reverse=True))
     return clips
 
 
@@ -54,9 +73,10 @@ def lookup(link):
         options = []
         for rate, label, url in clip:
             key = uuid.uuid4().hex
-            if len(downloads) >= 512:
-                downloads.pop(next(iter(downloads)), None)
-            downloads[key] = (url, f'x-{pid}-{number}-{rate}.mp4')
+            with cache_lock:
+                if len(downloads) >= 512:
+                    downloads.pop(next(iter(downloads)), None)
+                downloads[key] = (url, f'x-{pid}-{number}-{rate}.mp4')
             options.append(dict(label=label, preview=url, href='/save/' + key))
         result.append(options)
     return result
@@ -78,22 +98,28 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         path = urlsplit(self.path)
         if path.path == '/':
-            return self.reply(200, Path(__file__).with_name('index.html').read_bytes(), 'text/html; charset=utf-8')
+            page = (assets / 'index.html').read_bytes()
+            page = page.replace(b'data-mode="pages"', b'data-mode="local"')
+            page = page.replace(b'Post IDs are sent to FxTwitter.', b'Post IDs are sent directly to X.')
+            return self.reply(200, page, 'text/html; charset=utf-8')
+        if path.path == '/clipdrop.js':
+            return self.reply(200, (assets / 'clipdrop.js').read_bytes(), 'text/javascript; charset=utf-8')
         if path.path == '/lookup':
             try:
                 result = lookup(parse_qs(path.query).get('url', [''])[0])
-            except (OSError, json.JSONDecodeError):
+            except (OSError, HTTPException, UnicodeError, json.JSONDecodeError):
                 return self.reply(502, {'error': 'X did not respond. Try again later.'})
             except ValueError as exc:
                 return self.reply(400, {'error': str(exc)})
             return self.reply(200, result)
-        item = downloads.get(path.path.removeprefix('/save/'))
+        with cache_lock:
+            item = downloads.get(path.path[6:]) if path.path.startswith('/save/') else None
         if not item:
             return self.send_error(404, 'Link expired. Find the video again.')
         url, name = item
         try:
             source = client.open(url, timeout=30)
-        except OSError:
+        except (OSError, HTTPException):
             return self.send_error(502, 'Download failed. Refresh the post link.')
         with source:
             if source.headers.get_content_type() != 'video/mp4':
@@ -104,7 +130,10 @@ class Handler(BaseHTTPRequestHandler):
             if source.headers.get('Content-Length'):
                 self.send_header('Content-Length', source.headers['Content-Length'])
             self.end_headers()
-            shutil.copyfileobj(source, self.wfile)
+            try:
+                shutil.copyfileobj(source, self.wfile)
+            except (OSError, HTTPException):
+                self.close_connection = True
 
     def log_message(self, *args):
         pass
