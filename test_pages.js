@@ -85,3 +85,21 @@ test('a cancelled transfer stops reading', async t => {
   });
   await assert.rejects(transfer(url, controller, null, () => controller.abort()), {name:'AbortError'});
 });
+
+test('recognize supported domains without accepting lookalikes', () => {
+  const {platform} = require('./docs/clipdrop.js');
+  assert.equal(platform('https://youtu.be/abcDefG1234'), 'YouTube');
+  assert.equal(platform('https://www.threads.net/@example/post/ABC'), 'Threads');
+  assert.equal(platform('https://redd.it/12345'), 'Reddit');
+  assert.equal(platform(link), 'X');
+  assert.equal(platform('https://www.youtube.com.fake.test/watch'), '');
+});
+
+test('non-X links are never sent to FxTwitter', async t => {
+  const fetch = t.mock.method(global, 'fetch', async () => Response.json([]));
+  const video = 'https://youtu.be/abcDefG1234';
+  await assert.rejects(lookup(video, false));
+  assert.equal(fetch.mock.callCount(), 0);
+  await assert.rejects(lookup(video, true), /No downloadable/);
+  assert.equal(fetch.mock.calls[0].arguments[0], '/lookup?url=' + encodeURIComponent(video));
+});

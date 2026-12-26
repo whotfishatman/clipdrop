@@ -28,12 +28,26 @@ function variants(data, id) {
   }).filter(choices => choices.length);
 }
 
+function platform(link) {
+  try {
+    const url = new URL(link);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port) return '';
+    const host = url.hostname.replace(/^(www|mobile|m|old)\./, '');
+    return new Map([
+      ['x.com', 'X'], ['twitter.com', 'X'], ['youtube.com', 'YouTube'], ['youtu.be', 'YouTube'],
+      ['reddit.com', 'Reddit'], ['redd.it', 'Reddit'], ['threads.net', 'Threads'], ['threads.com', 'Threads']
+    ]).get(host) || '';
+  } catch {
+    return '';
+  }
+}
+
 async function lookup(link, local) {
-  const id = postId(link);
+  const id = local ? null : postId(link);
   const endpoint = local ? '/lookup?url=' + encodeURIComponent(link)
                          : 'https://api.fxtwitter.com/i/status/' + id;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
+  const timer = setTimeout(() => controller.abort(), local ? 70000 : 25000);
   let response, data;
   try {
     response = await fetch(endpoint, {signal: controller.signal, referrerPolicy: 'no-referrer'});
@@ -99,7 +113,11 @@ function render(choices, index) {
   status.setAttribute('role', 'status');
   function update() {
     const item = choices[quality.value];
-    video.src = open.href = item.preview;
+    if (item.preview) video.src = open.href = item.preview;
+    else {
+      open.href = item.original;
+      open.textContent = 'View original ↗';
+    }
     if (item.href) save.href = item.href;
     status.textContent = '';
   }
@@ -158,7 +176,16 @@ function render(choices, index) {
       }
     };
   }
-  card.append(video, quality, save, open, status);
+  if (choices[0].preview) card.append(video);
+  else {
+    const heading = document.createElement('h2');
+    heading.textContent = choices[0].site + ' · MP4';
+    card.append(heading);
+    save.onclick = () => {
+      status.textContent = 'Preparing the MP4. Your browser will start saving it when it’s ready.';
+    };
+  }
+  card.append(quality, save, open, status);
   document.querySelector('section').append(card);
 }
 
@@ -168,6 +195,21 @@ if (typeof document !== 'undefined') {
   const button = form.querySelector('button');
   const message = document.querySelector('[role=status]');
   const local = document.documentElement.dataset.mode === 'local';
+  const handoff = document.querySelector('aside');
+  function highlight() {
+    const site = platform(input.value);
+    document.querySelectorAll('.platforms span').forEach(tag =>
+      tag.classList.toggle('active', tag.textContent === site));
+    handoff.hidden = true;
+    message.textContent = '';
+  }
+  input.addEventListener('input', highlight);
+  if (local && location.hash) {
+    const link = new URLSearchParams(location.hash.slice(1)).get('url');
+    if (platform(link)) input.value = link;
+    history.replaceState(null, '', location.pathname);
+    highlight();
+  }
   form.onsubmit = async event => {
     event.preventDefault();
     if (document.querySelector('article select:disabled')) {
@@ -175,6 +217,17 @@ if (typeof document !== 'undefined') {
       return;
     }
     document.querySelector('section').replaceChildren();
+    const site = platform(input.value);
+    if (!site) {
+      message.textContent = 'Enter a public link from one of the four supported platforms.';
+      return;
+    }
+    if (!local && site !== 'X') {
+      document.querySelector('#handoff').href = 'http://127.0.0.1:8765/#url=' + encodeURIComponent(input.value.trim());
+      handoff.hidden = false;
+      message.textContent = site + ' downloads need the local app.';
+      return;
+    }
     button.disabled = input.readOnly = true;
     message.textContent = 'Looking for videos…';
     try {
@@ -190,4 +243,4 @@ if (typeof document !== 'undefined') {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = {postId, variants, lookup, transfer};
+if (typeof module !== 'undefined') module.exports = {platform, postId, variants, lookup, transfer};

@@ -2,6 +2,10 @@ import json
 import re
 import shutil
 import uuid
+import tempfile
+from urllib.error import HTTPError
+from urllib.parse import urljoin
+import providers
 from threading import Lock
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -62,12 +66,46 @@ def variants(post):
     return clips
 
 
+def thread_clips(source):
+    url = source.url
+    for _ in range(4):
+        try:
+            with client.open(url, timeout=15) as response:
+                html = response.read(10 * 1024 * 1024).decode('utf-8', 'replace')
+                return providers.thread_media(html, source.key)
+        except HTTPError as error:
+            if error.code not in (301, 302, 303, 307, 308):
+                raise
+            target = providers.identify(urljoin(url, error.headers.get('Location', '')))
+            if not target or target.site != 'Threads' or target.key != source.key:
+                break
+            url = target.url
+    raise ValueError('Open Threads and copy the full public post link.')
+
+
 def lookup(link):
-    pid = post_id(link)
-    with client.open(f'https://cdn.syndication.twimg.com/tweet-result?id={pid}&token=1', timeout=20) as response:
-        clips = variants(json.load(response))
+    source = providers.identify(link)
+    if source and source.site == 'RedditShare':
+        try:
+            with client.open(source.url, timeout=12):
+                target = None
+        except HTTPError as error:
+            if error.code not in (301, 302, 303, 307, 308):
+                raise
+            target = providers.identify(urljoin(source.url, error.headers.get('Location', '')))
+        if not target or target.site != 'Reddit':
+            raise ValueError('Open Reddit and copy the full comments URL.')
+        source = target
+    if source is None:
+        pid = post_id(link)
+        with client.open(f'https://cdn.syndication.twimg.com/tweet-result?id={pid}&token=1', timeout=20) as response:
+            clips = variants(json.load(response))
+        prefix = 'x-' + pid
+    else:
+        clips = thread_clips(source) if source.site == 'Threads' else providers.options(source)
+        prefix = source.site.lower() + '-' + source.key
     if not clips:
-        raise ValueError('No public MP4 found. Check that the post is public and contains a video.')
+        raise ValueError('No public MP4 found. Private posts and login-only videos are unsupported.')
     result = []
     for number, clip in enumerate(clips, 1):
         options = []
@@ -76,8 +114,13 @@ def lookup(link):
             with cache_lock:
                 if len(downloads) >= 512:
                     downloads.pop(next(iter(downloads)), None)
-                downloads[key] = (url, f'x-{pid}-{number}-{rate}.mp4')
-            options.append(dict(label=label, preview=url, href='/save/' + key))
+                downloads[key] = (url, f'{prefix}-{number}-{rate}.mp4')
+            option = dict(label=label, href='/save/' + key)
+            if isinstance(url, providers.Job):
+                option.update(original=source.url, site=source.site)
+            else:
+                option.update(preview=url)
+            options.append(option)
         result.append(options)
     return result
 
@@ -97,10 +140,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host') not in ('127.0.0.1:8765', 'localhost:8765'):
             return self.send_error(403)
         path = urlsplit(self.path)
+        if path.path != '/' and self.headers.get('Sec-Fetch-Site') == 'cross-site':
+            return self.send_error(403)
         if path.path == '/':
             page = (assets / 'index.html').read_bytes()
             page = page.replace(b'data-mode="pages"', b'data-mode="local"')
-            page = page.replace(b'Post IDs are sent to FxTwitter.', b'Post IDs are sent directly to X.')
+            page = page.replace(b'Post IDs are sent to FxTwitter. Videos load from X.', b'Public links are resolved through their respective platforms.')
             return self.reply(200, page, 'text/html; charset=utf-8')
         if path.path == '/clipdrop.js':
             return self.reply(200, (assets / 'clipdrop.js').read_bytes(), 'text/javascript; charset=utf-8')
@@ -108,7 +153,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 result = lookup(parse_qs(path.query).get('url', [''])[0])
             except (OSError, HTTPException, UnicodeError, json.JSONDecodeError):
-                return self.reply(502, {'error': 'X did not respond. Try again later.'})
+                return self.reply(502, {'error': 'The platform did not respond. Try again later.'})
             except ValueError as exc:
                 return self.reply(400, {'error': str(exc)})
             return self.reply(200, result)
@@ -117,6 +162,16 @@ class Handler(BaseHTTPRequestHandler):
         if not item:
             return self.send_error(404, 'Link expired. Find the video again.')
         url, name = item
+        if isinstance(url, providers.Job):
+            with tempfile.TemporaryDirectory(prefix='clipdrop-') as directory:
+                try:
+                    path = providers.prepare(url, directory)
+                except ValueError as error:
+                    return self.send_error(502, str(error))
+                except OSError:
+                    return self.send_error(502, 'Check FFmpeg and available disk space.')
+                with path.open('rb') as media:
+                    return self.stream(media, name, path.stat().st_size)
         try:
             source = client.open(url, timeout=30)
         except (OSError, HTTPException):
@@ -124,16 +179,20 @@ class Handler(BaseHTTPRequestHandler):
         with source:
             if source.headers.get_content_type() != 'video/mp4':
                 return self.send_error(502, 'Unexpected media type')
-            self.send_response(200)
-            self.send_header('Content-Type', 'video/mp4')
-            self.send_header('Content-Disposition', f'attachment; filename="{name}"')
-            if source.headers.get('Content-Length'):
-                self.send_header('Content-Length', source.headers['Content-Length'])
-            self.end_headers()
-            try:
-                shutil.copyfileobj(source, self.wfile)
-            except (OSError, HTTPException):
-                self.close_connection = True
+            self.stream(source, name, source.headers.get('Content-Length'))
+
+    def stream(self, source, name, size):
+        self.send_response(200)
+        self.send_header('Content-Type', 'video/mp4')
+        self.send_header('Content-Disposition', f'attachment; filename="{name}"')
+        self.send_header('Cache-Control', 'no-store')
+        if size:
+            self.send_header('Content-Length', str(size))
+        self.end_headers()
+        try:
+            shutil.copyfileobj(source, self.wfile)
+        except (OSError, HTTPException):
+            self.close_connection = True
 
     def log_message(self, *args):
         pass

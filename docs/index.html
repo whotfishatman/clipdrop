@@ -3,11 +3,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Preview and save public X and Twitter videos as MP4 files. Choose a resolution for each clip without signing in.">
-<meta property="og:title" content="Clipdrop by Hatman · X video downloader">
-<meta property="og:description" content="Paste a public X or Twitter link, preview each clip and choose your MP4 quality.">
+<meta name="description" content="Save public X videos here or use the local app for YouTube, Reddit and Threads.">
+<meta property="og:title" content="Clipdrop by Hatman · Video downloader">
+<meta property="og:description" content="Download public video clips from X, YouTube, Reddit and Threads with Clipdrop.">
 <meta name="twitter:card" content="summary">
-<title>Clipdrop · X video downloader</title>
+<title>Clipdrop · Video downloader</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101314;color:#f7f7f3;font:16px system-ui}
@@ -33,13 +33,26 @@ article [role=status]{width:100%;margin:0;font-size:14px}
 article [role=status]:empty{display:none}
 .secondary{background:#303637;color:white}
 .secondary:hover{background:#454d55}
+[hidden],html[data-mode="local"] .pages,html[data-mode="pages"] .local{display:none}
+.platforms{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0}
+.platforms span{padding:8px 13px;border:1px solid #53605e;border-radius:100px;font-size:14px}
+.platforms span.active{color:#cbfa77;border-color:currentColor}
+aside{padding:16px 20px;background:#1c2022;border-radius:14px;margin-bottom:24px}
+aside a{display:inline-block;margin:4px 0}
+p a{background:none;color:#cbfa77;text-decoration:underline;padding:0}
+p a:hover{background:none;color:white}
+article h2{width:100%;margin:6px;font-size:18px}
+main{padding:clamp(32px,7vh,80px) 0}
 </style>
 <header><strong><b>↧</b> Clipdrop</strong><small>BY HATMAN</small></header>
 <main>
-<h1>Save videos<br>from <em>Twitter / X.</em></h1>
-<p>Paste a public post link, preview the video and choose your MP4 quality.</p>
-<form><input type="url" required aria-label="Post link" placeholder="https://x.com/…/status/…" autocomplete="off"><button>Find video →</button></form>
+<h1>One link.<br><em>Save the video.</em></h1>
+<div class="platforms"><span>X</span><span>YouTube</span><span>Reddit</span><span>Threads</span></div>
+<p class="pages">Save X videos here. For YouTube, Reddit and Threads, <a href="https://github.com/whotfishatman/clipdrop#local-setup">start the local app</a> first.</p>
+<p class="local">Paste a public video or post link and choose your MP4 quality.</p>
+<form><input type="url" required aria-label="Video or post link" placeholder="Paste a video or post URL" autocomplete="off"><button>Find video →</button></form>
 <p role="status"></p>
+<aside hidden><strong>Continue locally</strong><p>With Clipdrop running on this computer, open your link in the local app and select Find video.</p><a id="handoff">Open local app ↗</a></aside>
 <section></section>
 <small>Post IDs are sent to FxTwitter. Videos load from X.<br>Only save videos you have permission to download.</small>
 </main>

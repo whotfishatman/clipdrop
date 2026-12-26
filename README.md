@@ -1,21 +1,40 @@
 # Clipdrop by Hatman
 
-[Open Clipdrop](https://whotfishatman.github.io/clipdrop/) to preview videos from a public X or Twitter post, choose a resolution and save the original MP4 without re-encoding.
+Save public videos as MP4 files. [Open Clipdrop](https://whotfishatman.github.io/clipdrop/) for X, or run the local app for all four platforms.
 
-## Browser downloads
+| Platform | Accepted links | Where it works |
+| --- | --- | --- |
+| X / Twitter | Public status links, including multi-video posts | Web and local |
+| YouTube | Watch, Shorts, embed and youtu.be links | Local |
+| Reddit | Native video posts, comments links and redd.it links | Local |
+| Threads | Public threads.com and threads.net posts that expose video metadata | Local |
 
-Paste a post URL and select **Find video**. Each clip has its own quality selector. The first option has the highest reported bitrate. Use **Download MP4** to start or **Cancel** to stop a transfer.
+## Local setup
 
-The GitHub Pages version sends the numeric post ID to FxTwitter for metadata. Your browser retrieves media directly from video.twimg.com. Browsers that support the file picker can stream to disk. Other browsers buffer up to 96 MiB per transfer. For larger clips or blocked downloads, choose **Open video** and use your browser's save option, or run the local version.
+Use Python 3.10 or newer and install [FFmpeg](https://ffmpeg.org/download.html) with ffprobe on your PATH. On macOS with Homebrew, run `brew install ffmpeg`.
 
-## Local downloads
+From the repository directory on macOS or Linux, run
 
-With Python 3.10 or newer, run `python3 app.py` and open http://127.0.0.1:8765. Stop with Ctrl+C. No API keys or third-party packages are required.
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade -r requirements.txt
+python app.py
+```
 
-The local server uses the same interface in `docs/` but queries X's syndication endpoint directly, without FxTwitter. It streams the selected file through localhost. Use your browser's download manager to track or cancel downloads. Links expire on server restart or when evicted from the 512-entry cache.
+On Windows, create the environment with `py -m venv .venv` and activate it in PowerShell with `.venv\Scripts\Activate.ps1`. Then run the same two Python commands.
 
-Both modes depend on public services that can change or restrict access. Private posts and HLS-only videos are unsupported. Only save media you have permission to download.
+Open [the local app](http://127.0.0.1:8765/), paste a public link, choose **Find video**, then select a resolution. Stop the server with Ctrl+C. The app listens only on this computer. X and Threads can run with Python alone.
+
+## How downloads work
+
+- GitHub Pages sends only X post IDs to FxTwitter for metadata. The browser downloads from X. Browsers without direct file streaming buffer up to 96 MiB per transfer. Use **Open video** for larger files.
+- On Pages, other links offer **Open local app**. Start the server on the same device first. The link is passed in a URL fragment, prefilled and removed from the address bar. Nothing downloads until you confirm.
+- The local app queries X directly and reads public Threads metadata. For both, it streams MP4 files from the source CDN. Cached links expire on restart or eviction.
+- YouTube and Reddit use yt-dlp and Deno. FFmpeg combines separate video and audio streams when available. Clips marked silent have no detected audio. Temporary files are removed after transfer. Allow disk space for both tracks and the final MP4. Preparation may take several minutes before the browser shows the download. The app limits preparation to two concurrent jobs, 15 minutes per job and a yt-dlp size limit of 2 GiB per stream.
+
+Only save videos you have permission to download. Private, login-only, DRM-protected and live videos are unsupported. Reddit may require sign-in on some networks. If a Reddit share link fails, use the full comments URL. Threads sometimes omits video URLs from public pages. If YouTube or Reddit changes, update the packages with the install command above.
 
 ## Offline tests
 
-Run `python3 -m unittest -v` and `node --test test_pages.js` (Node.js 22 or newer). Tests use simulated upstream responses and do not contact X or FxTwitter.
+Run `python -m unittest -v` and `node --test test_pages.js` (Node.js 22 or newer). Tests simulate upstream responses.
