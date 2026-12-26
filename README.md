@@ -1,10 +1,10 @@
 <div align="center">
 
-<a href="#deploy-your-own"><img src="art/cover.png" alt="Clipport by Hatman. One link. Four platforms. X, YouTube, Reddit and Threads." width="100%"></a>
+<a href="https://clipport-pi.vercel.app/"><img src="art/cover.png" alt="Clipport by Hatman. One link. Four platforms. X, YouTube, Reddit and Threads." width="100%"></a>
 
 <br><br>
 
-**[How to use Clipport](#save-a-public-video-in-three-steps)** &nbsp; · &nbsp; [Supported links](#supported-links) &nbsp; · &nbsp; [Deploy your own](#deploy-your-own) &nbsp; · &nbsp; [Report an issue](https://github.com/whotfishatman/clipdrop/issues)
+**[Open Clipport ↗](https://clipport-pi.vercel.app/)** &nbsp; · &nbsp; [Supported links](#supported-links) &nbsp; · &nbsp; [Deploy your own](#deploy-your-own) &nbsp; · &nbsp; [Report an issue](https://github.com/whotfishatman/clipdrop/issues)
 
 </div>
 

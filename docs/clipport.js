@@ -225,9 +225,9 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (pages && site !== 'X') {
-      document.querySelector('#handoff').href = 'https://github.com/whotfishatman/clipdrop#deploy-your-own';
+      document.querySelector('#handoff').href = 'https://clipport-pi.vercel.app/#url=' + encodeURIComponent(input.value.trim());
       handoff.hidden = false;
-      message.textContent = site + ' requires a Vercel deployment.';
+      message.textContent = site + ' downloads are available on the full site.';
       return;
     }
     button.disabled = input.readOnly = true;
