@@ -4,17 +4,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Save public X videos here or use the local app for YouTube, Reddit and Threads.">
-<meta property="og:title" content="Clipdrop by Hatman · Video downloader">
-<meta property="og:description" content="Download public video clips from X, YouTube, Reddit and Threads with Clipdrop.">
+<meta property="og:title" content="Clipport by Hatman · Video downloader">
+<meta property="og:description" content="Download public video clips from X, YouTube, Reddit and Threads with Clipport.">
 <meta name="twitter:card" content="summary">
-<title>Clipdrop · Video downloader</title>
+<link rel="icon" type="image/svg+xml" href="./clipport.svg">
+<title>Clipport · Video downloader</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101314;color:#f7f7f3;font:16px system-ui}
 header,main{width:min(92%,740px);margin:auto}
 header{display:flex;align-items:center;justify-content:space-between;padding:28px 0;border-bottom:1px solid #33383a}
 strong{font-size:23px;letter-spacing:-1px}
-b,em{color:#cbfa77;font-style:normal}
+header strong{display:flex;align-items:center;gap:10px}
+em{color:#cbfa77;font-style:normal}
 small,label{font:12px monospace;letter-spacing:1px;color:#bbc1ba}
 main{padding:10vh 0}
 h1{font-size:clamp(44px,8vw,78px);line-height:1;letter-spacing:-.065em;margin:0 0 20px}
@@ -44,7 +46,7 @@ p a:hover{background:none;color:white}
 article h2{width:100%;margin:6px;font-size:18px}
 main{padding:clamp(32px,7vh,80px) 0}
 </style>
-<header><strong><b>↧</b> Clipdrop</strong><small>BY HATMAN</small></header>
+<header><strong><img src="./clipport.svg" width="34" height="34" alt="">Clipport</strong><small>BY HATMAN</small></header>
 <main>
 <h1>One link.<br><em>Save the video.</em></h1>
 <div class="platforms"><span>X</span><span>YouTube</span><span>Reddit</span><span>Threads</span></div>
@@ -52,9 +54,9 @@ main{padding:clamp(32px,7vh,80px) 0}
 <p class="local">Paste a public video or post link and choose your MP4 quality.</p>
 <form><input type="url" required aria-label="Video or post link" placeholder="Paste a video or post URL" autocomplete="off"><button>Find video →</button></form>
 <p role="status"></p>
-<aside hidden><strong>Continue locally</strong><p>With Clipdrop running on this computer, open your link in the local app and select Find video.</p><a id="handoff">Open local app ↗</a></aside>
+<aside hidden><strong>Continue locally</strong><p>With Clipport running on this computer, open your link in the local app and select Find video.</p><a id="handoff">Open local app ↗</a></aside>
 <section></section>
 <small>Post IDs are sent to FxTwitter. Videos load from X.<br>Only save videos you have permission to download.</small>
 </main>
-<script src="./clipdrop.js"></script>
+<script src="./clipport.js"></script>
 </html>

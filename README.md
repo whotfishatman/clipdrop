@@ -1,6 +1,6 @@
-# Clipdrop by Hatman
+# Clipport by Hatman
 
-Save public videos as MP4 files. [Open Clipdrop](https://whotfishatman.github.io/clipdrop/) for X, or run the local app for all four platforms.
+Save public videos as MP4 files. [Open Clipport](https://whotfishatman.github.io/clipdrop/) for X, or run the local app for all four platforms.
 
 | Platform | Accepted links | Where it works |
 | --- | --- | --- |

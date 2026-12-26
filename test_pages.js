@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {postId, variants, lookup, transfer} = require('./docs/clipdrop.js');
+const {postId, variants, lookup, transfer} = require('./docs/clipport.js');
 const url = 'https://video.twimg.com/640x360/test.mp4?tag=1';
 const link = 'https://x.com/example/status/123?s=20';
 const data = videos => ({tweet: {media: {videos}}});
@@ -87,7 +87,7 @@ test('a cancelled transfer stops reading', async t => {
 });
 
 test('recognize supported domains without accepting lookalikes', () => {
-  const {platform} = require('./docs/clipdrop.js');
+  const {platform} = require('./docs/clipport.js');
   assert.equal(platform('https://youtu.be/abcDefG1234'), 'YouTube');
   assert.equal(platform('https://www.threads.net/@example/post/ABC'), 'Threads');
   assert.equal(platform('https://redd.it/12345'), 'Reddit');

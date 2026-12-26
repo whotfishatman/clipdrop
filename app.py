@@ -147,8 +147,10 @@ class Handler(BaseHTTPRequestHandler):
             page = page.replace(b'data-mode="pages"', b'data-mode="local"')
             page = page.replace(b'Post IDs are sent to FxTwitter. Videos load from X.', b'Public links are resolved through their respective platforms.')
             return self.reply(200, page, 'text/html; charset=utf-8')
-        if path.path == '/clipdrop.js':
-            return self.reply(200, (assets / 'clipdrop.js').read_bytes(), 'text/javascript; charset=utf-8')
+        if path.path == '/clipport.svg':
+            return self.reply(200, (assets / 'clipport.svg').read_bytes(), 'image/svg+xml')
+        if path.path == '/clipport.js':
+            return self.reply(200, (assets / 'clipport.js').read_bytes(), 'text/javascript; charset=utf-8')
         if path.path == '/lookup':
             try:
                 result = lookup(parse_qs(path.query).get('url', [''])[0])
@@ -163,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404, 'Link expired. Find the video again.')
         url, name = item
         if isinstance(url, providers.Job):
-            with tempfile.TemporaryDirectory(prefix='clipdrop-') as directory:
+            with tempfile.TemporaryDirectory(prefix='clipport-') as directory:
                 try:
                     path = providers.prepare(url, directory)
                 except ValueError as error:

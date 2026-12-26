@@ -64,7 +64,7 @@ class RobustnessTests(unittest.TestCase):
                 conn.close()
 
         self.assertIn(b'data-mode="local"', request('/'))
-        self.assertIn(b'function lookup', request('/clipdrop.js'))
+        self.assertIn(b'function lookup', request('/clipport.js'))
         item = dict(content_type='video/mp4', url='https://video.twimg.com/a.mp4')
         post = {'mediaDetails': [{'video_info': {'variants': [item]}}]}
         media = io.BytesIO(b'test video bytes')

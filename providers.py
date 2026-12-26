@@ -136,7 +136,7 @@ def run(source, args, timeout):
         result = subprocess.run(command, capture_output=True, timeout=timeout)
         if result.returncode:
             if b'No module named yt_dlp' in result.stderr:
-                raise ValueError('Install the packages in requirements.txt and restart Clipdrop.')
+                raise ValueError('Install the packages in requirements.txt and restart Clipport.')
             if b'authentication is required' in result.stderr or b'Sign in' in result.stderr:
                 raise ValueError(f'{source.site} requires sign-in for this request. Only public access is supported.')
             raise ValueError(f'{source.site} could not provide a public MP4. Check the link or update yt-dlp.')
